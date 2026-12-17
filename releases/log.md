@@ -37,3 +37,4 @@ One line for each release, oldest first. `scripts/release.sh` adds a line when i
 | 0.2.29 | 2026-11-17 | 2a8cb61 |
 | 0.2.30 | 2026-11-17 | 4698a4e |
 | 0.2.31 | 2026-11-18 | 9112040 |
+| 0.2.32 | 2026-12-17 | eee1735 |
