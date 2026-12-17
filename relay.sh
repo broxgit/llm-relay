@@ -55,7 +55,7 @@ wait_draw() {
 wait_clear() { ui_wait_clear; }
 
 # The release this is. docs/releasing.md says how to make the next one.
-RELAY_VERSION="0.2.31"
+RELAY_VERSION="0.2.32"
 
 # The exit code for "not now, try later", as docs/conventions.md has it: a wait that ran out,
 # where the same command may well work in a while. 1 is for something that failed.
@@ -152,7 +152,7 @@ Usage: relay [--dir ONEDRIVE_FOLDER] start
        relay [--dir ONEDRIVE_FOLDER] run [TASK-FOLDER/DELIVERABLE] [--expect VERSION] [--no-install]
        relay [--dir ONEDRIVE_FOLDER] scan [REPOSITORY]... [--branch NAME | --untracked] [--no-wiki] [--ask]
        relay [--dir ONEDRIVE_FOLDER] mr URL... [--also PATH[@BRANCH]]... [--repo PATH] [--go-prefix PREFIX]... [--checks | --no-checks] [--test COMMAND] [--no-wiki] [--ask]
-       relay [--dir ONEDRIVE_FOLDER] ticket KEY [--page NUMBER_OR_ADDRESS]... [--ask]
+       relay [--dir ONEDRIVE_FOLDER] ticket KEY [--page NUMBER_OR_ADDRESS]... [--no-mrs] [--ask]
        relay [--dir ONEDRIVE_FOLDER] branch [REPOSITORY] [--against NAME] [--plan FILE | --no-plan] [--checks | --no-checks] [--test COMMAND] [--no-wiki] [--ask]
        relay [--dir ONEDRIVE_FOLDER] review TASK-FOLDER/DELIVERABLE [--expect VERSION]
        relay [--dir ONEDRIVE_FOLDER] apply TASK-FOLDER/DELIVERABLE --repo PATH [--expect VERSION]
@@ -204,7 +204,10 @@ Usage: relay [--dir ONEDRIVE_FOLDER] start
          its attachments, as a page to read and as JSON. --page adds a Confluence page, by
          the number in its address, the address itself, or the short address the Share
          button gives, as many times as you like. A
-         ticket's links to pages don't come with it, so name the ones that matter. It asks
+         ticket's links to pages don't come with it, so name the ones that matter. With glab,
+         the merge requests that name the ticket in a title or a description, or that the
+         ticket links, come too, each as a page to read and its diff, and so does a Confluence page one of their
+         descriptions gives the address of. --no-mrs leaves them out. It asks
          before sending anything that looks like a secret, and puts a prompt on the clipboard.
   mr     Fetches a GitLab merge request with glab, and puts it in OneDrive for Copilot Cowork
          to review: its discussions and diff, its source and target branches, the libraries
@@ -3041,7 +3044,8 @@ cmd_watch() {
 # Mac can, through acli, Atlassian's own tool, which signs in through the browser, so the relay
 # never sees a token. Jira shows a ticket's linked Confluence pages, and keeps them as remote
 # links, which acli returns neither with the ticket nor with its links. So pages are named with
-# --page. An address in the ticket's own text is found too.
+# --page. An address in the ticket's own text is found too, and so is one in the description of
+# a merge request that names the ticket. Those merge requests come with it, when glab is here.
 
 # acli_json <output file> <acli arguments...>: runs acli and keeps its answer if it is JSON. acli
 # has written its answer to standard output and to the error stream, so each is read on its own.
@@ -3172,7 +3176,146 @@ for i in re.findall(r"/wiki/[^\s)\"']*?/pages/(\d+)", md) + re.findall(r"[?&]pag
         print("page", i)
 for t in sorted(set(re.findall(r"/wiki/x/([\w-]+)", md))):
     print("tiny", t)
+mrs = []
+for u in re.findall(r"https?://[A-Za-z0-9.:-]+/[A-Za-z0-9._/-]+?/-/merge_requests/[0-9]+", md):
+    if u not in mrs:
+        mrs.append(u)
+        print("mr", u)
 PY
+}
+
+# mr_matches <search JSON> <key>: the addresses of the merge requests in GitLab's answer that name
+# the ticket in their title, description or branch. GitLab's search for ABC-1 finds ABC-12 too,
+# so each is checked for the whole key.
+mr_matches() {
+  python3 - "$1" "$2" <<'PY' 2>/dev/null
+import json, re, sys
+d = json.load(open(sys.argv[1]))
+key = re.compile(r"(?<![A-Za-z0-9])" + re.escape(sys.argv[2]) + r"(?![0-9])", re.I)
+for m in d if isinstance(d, list) else []:
+    if not isinstance(m, dict):
+        continue
+    text = " ".join(str(m.get(f) or "") for f in ("title", "description", "source_branch"))
+    u = str(m.get("web_url") or "")
+    if key.search(text) and re.match(r"https?://[A-Za-z0-9.:-]+/[A-Za-z0-9._/-]+/-/merge_requests/[0-9]+$", u):
+        print(u)
+PY
+}
+
+# ticket_mr_render <view JSON> <file to write> <project> <number> <address>: writes a merge request
+# as a page to read. Prints its state and title on one line, then "page ID" and "tiny CODE" lines
+# for the Confluence pages its description gives the address of.
+ticket_mr_render() {
+  python3 - "$@" <<'PY'
+import json, re, sys
+d = json.load(open(sys.argv[1]))
+out, project, iid, url = sys.argv[2:6]
+def one(v):
+    return " ".join(str(v or "").split())
+title, state = one(d.get("title")) or "untitled", one(d.get("state")) or "unknown"
+desc = str(d.get("description") or "").strip()
+lines = ["# %s!%s: %s" % (project, iid, title), "", "- state: " + state]
+if d.get("draft") or d.get("work_in_progress"):
+    lines.append("- draft: yes")
+lines += ["- author: " + (one((d.get("author") or {}).get("name")) or "unknown")]
+lines += ["- branch: %s, into %s" % (one(d.get("source_branch")) or "unknown", one(d.get("target_branch")) or "unknown")]
+lines += ["- updated: " + (one(d.get("updated_at")) or "unknown"), "- address: " + url, ""]
+lines += ["## Description", "", desc or "There is none.", ""]
+open(out, "w").write("\n".join(lines))
+print("%s, %s" % (state, title))
+seen = []
+for i in re.findall(r"/wiki/[^\s)\"']*?/pages/(\d+)", desc) + re.findall(r"[?&]pageId=(\d+)", desc):
+    if i not in seen:
+        seen.append(i)
+        print("page", i)
+for t in sorted(set(re.findall(r"/wiki/x/([\w-]+)", desc))):
+    print("tiny", t)
+PY
+}
+
+# MR_DIFF_MOST: a diff bigger than this stays behind, and relay mr brings it.
+MR_DIFF_MOST=2000000
+
+# ticket_mrs <key> <addresses in the ticket's text, one a line>: the ticket's merge requests, into
+# ticket/mrs. Jira shows them in its development panel, which acli doesn't return, so they are
+# found the way GitLab ties them to a ticket: by the key in a title or a description, asked of
+# GitLab through glab, and by an address in the ticket's own text. Each comes as
+# a page to read and its diff. Sets MRS_LOOKED, MRS_GOT and MRS_MISSED, writes the note's lines
+# to mrs.txt, and prints "page ID" and "tiny CODE" lines for pages their descriptions name.
+ticket_mrs() {
+  local key="$1" urls="$2" hosts h u name line first size n=0 seen="
+"
+  MRS_GOT=0
+  MRS_MISSED=0
+  MRS_LOOKED=no
+  : >"$WORK/mrs.txt"
+  command -v glab >/dev/null 2>&1 || return 0
+  MRS_LOOKED=yes
+  # Each GitLab the relay has a clone from, and each one the ticket's text names. With neither,
+  # glab asks the one it is set up for.
+  hosts="$(
+    {
+      printf '%s\n' "$urls" | sed -n 's|^https*://\([^/]*\)/.*|\1|p'
+      [ ! -f "$KNOWN_CLONES" ] || cut -f1 "$KNOWN_CLONES" 2>/dev/null | sed 's|/.*||'
+    } | awk 'NF && !s[$0]++' | head -n 3
+  )"
+  [ -n "$hosts" ] || hosts=default
+  while IFS= read -r h; do
+    [ -n "$h" ] || continue
+    case "$h" in default) MR_HOST=gitlab.com ;; *[!A-Za-z0-9.:-]*) continue ;; *) MR_HOST="$h" ;; esac
+    if glab_call api "merge_requests?scope=all&state=all&search=$key&in=title,description&per_page=50" >"$WORK/mr-search.json" 2>/dev/null; then
+      urls="$urls
+$(mr_matches "$WORK/mr-search.json" "$key")"
+    else
+      [ "$h" != default ] || h="the GitLab that glab is set up for"
+      echo "  $h: glab couldn't search it, so its merge requests weren't looked for. Check: glab auth status" >>"$WORK/mrs.txt"
+    fi
+  done <<EOF
+$hosts
+EOF
+  mkdir -p "$WORK/ticket/mrs"
+  while IFS= read -r u; do
+    [ -n "$u" ] || continue
+    case "$seen" in *"
+$u
+"*) continue ;; esac
+    seen="$seen$u
+"
+    (parse_mr "$u") >/dev/null 2>&1 || continue
+    parse_mr "$u"
+    n=$((n + 1))
+    if [ "$n" -gt 10 ]; then
+      echo "  more than 10 were found, and the rest aren't here" >>"$WORK/mrs.txt"
+      break
+    fi
+    name="$(printf '%s-%s' "$MR_PROJECT" "$MR_IID" | tr -c 'A-Za-z0-9._-' '-')"
+    if glab_call mr view "$MR_IID" -R "$MR_PROJECT" -F json >"$WORK/mr-view.json" 2>/dev/null &&
+      line="$(ticket_mr_render "$WORK/mr-view.json" "$WORK/ticket/mrs/$name.md" "$MR_PROJECT" "$MR_IID" "$u" 2>/dev/null)"; then
+      first="$(printf '%s\n' "$line" | head -n 1)"
+      printf '%s\n' "$line" | tail -n +2
+      MRS_GOT=$((MRS_GOT + 1))
+      if glab_call mr diff "$MR_IID" -R "$MR_PROJECT" --raw >"$WORK/ticket/mrs/$name.diff.patch" 2>/dev/null; then
+        size="$(wc -c <"$WORK/ticket/mrs/$name.diff.patch" | tr -d ' ')"
+        if [ "$size" -gt "$MR_DIFF_MOST" ]; then
+          rm -f "$WORK/ticket/mrs/$name.diff.patch"
+          echo "  mrs/$name.md: $MR_PROJECT!$MR_IID, $first. Its diff is $size bytes, so it isn't here. For all of it: relay mr $u" >>"$WORK/mrs.txt"
+        else
+          echo "  mrs/$name.md: $MR_PROJECT!$MR_IID, $first. Its diff is mrs/$name.diff.patch. For its discussions and its code: relay mr $u" >>"$WORK/mrs.txt"
+        fi
+      else
+        rm -f "$WORK/ticket/mrs/$name.diff.patch"
+        echo "  mrs/$name.md: $MR_PROJECT!$MR_IID, $first. glab couldn't read its diff, so that isn't here. For all of it: relay mr $u" >>"$WORK/mrs.txt"
+      fi
+    else
+      rm -f "$WORK/ticket/mrs/$name.md"
+      echo "  $u: glab couldn't read it, so it isn't here" >>"$WORK/mrs.txt"
+      MRS_MISSED=$((MRS_MISSED + 1))
+    fi
+  done <<EOF
+$urls
+EOF
+  rmdir "$WORK/ticket/mrs" 2>/dev/null
+  return 0
 }
 
 # tiny_page <address or code>: the page number inside a short Confluence address, the kind that
@@ -3328,7 +3471,7 @@ print_prompts() {
 }
 
 cmd_ticket() {
-  local key="" pages="" p id counts="" line title got=0 missed=0 short=0 hash size dest note prompt linked="" ttl
+  local key="" pages="" p id counts="" line title got=0 missed=0 short=0 hash size dest note prompt linked="" ttl no_mrs="" mr_urls="" found
   while [ $# -gt 0 ]; do
     case "$1" in
       --page)
@@ -3338,6 +3481,7 @@ cmd_ticket() {
         shift 2
         ;;
       --ask) SECRETS_ASK=1; shift ;;
+      --no-mrs) no_mrs=1; shift ;;
       -h | --help) usage; return 0 ;;
       -*) die_usage "relay ticket: unknown option $1. Try relay --help" ;;
       *)
@@ -3381,11 +3525,31 @@ cmd_ticket() {
         fi
         ;;
       "linked "*) linked="${linked:+$linked, }${line#linked }" ;;
+      "mr "*) mr_urls="$mr_urls${line#mr }
+" ;;
     esac
   done <<EOF
 $(printf '%s\n' "$counts" | tail -n +2)
 EOF
   counts="$(printf '%s\n' "$counts" | head -n 1)"
+  # The ticket's merge requests, and the pages their descriptions give the address of.
+  MRS_GOT=0
+  MRS_MISSED=0
+  MRS_LOOKED=off
+  if [ -z "$no_mrs" ]; then
+    ticket_mrs "$key" "$mr_urls" >"$WORK/mr-pages.txt"
+    while IFS= read -r line; do
+      case "$line" in
+        "page "*) pages="$pages${line#page }
+" ;;
+        "tiny "*)
+          id="$(tiny_page "${line#tiny }")"
+          [ -z "$id" ] || pages="$pages$id
+"
+          ;;
+      esac
+    done <"$WORK/mr-pages.txt"
+  fi
   : >"$WORK/pages.txt"
   while IFS= read -r p; do
     [ -n "$p" ] || continue
@@ -3414,7 +3578,9 @@ EOF
   rmdir "$WORK/ticket/pages" 2>/dev/null
   secret_places_in "$WORK/ticket" >"$WORK/secrets.txt"
   secrets_gate "ticket $key" "$WORK/secrets.txt" "ticket:$key" "It reads the ticket and its pages as they are now." || return 1
-  case "$SECRETS_LINE" in "nothing shaped"*) SECRETS_LINE="nothing shaped like a secret was found in the ticket or its pages" ;; esac
+  found="the ticket or its pages"
+  [ "$MRS_GOT" -eq 0 ] || found="the ticket, its pages or its merge requests"
+  case "$SECRETS_LINE" in "nothing shaped"*) SECRETS_LINE="nothing shaped like a secret was found in $found" ;; esac
   make_archive "$WORK/$key.tar.gz" -C "$WORK" ticket || die "tar couldn't make the archive"
   hash="$(sha256_of "$WORK/$key.tar.gz")"
   size="$(wc -c <"$WORK/$key.tar.gz" | tr -d ' ')"
@@ -3432,6 +3598,18 @@ EOF
     else
       echo "Confluence pages: none. A ticket's links to pages don't come with it, so ask the user for any you need, with --page"
     fi
+    case "$MRS_LOOKED" in
+      off) echo "merge requests: not looked for, because the user ran it with --no-mrs" ;;
+      no) echo "merge requests: not looked for, because this Mac has no glab. Ask the user for any you need, with relay mr" ;;
+      *)
+        if [ -s "$WORK/mrs.txt" ]; then
+          echo "merge requests:"
+          cat "$WORK/mrs.txt"
+        else
+          echo "merge requests: none found that name $key in a title or a description, or that the ticket links"
+        fi
+        ;;
+    esac
     echo "attachments: not sent"
     echo "debrief: $DEBRIEF"
     echo "secrets check: $SECRETS_LINE"
@@ -3443,8 +3621,13 @@ EOF
   mkdir -p "$dest" || die "can't create $dest"
   cp "$WORK/$key.tar.gz" "$dest/" || die "couldn't copy the archive to $dest"
   cp "$note" "$dest/" || die "couldn't copy the note to $dest"
-  ui_stage PACKED "$key: $counts, Confluence pages $got" "$size bytes"
+  case "$MRS_LOOKED" in
+    yes) ui_stage PACKED "$key: $counts, Confluence pages $got, merge requests $MRS_GOT" "$size bytes" ;;
+    *) ui_stage PACKED "$key: $counts, Confluence pages $got" "$size bytes" ;;
+  esac
   [ "$missed" -eq 0 ] || ui_item warn "$missed pages couldn't be read. The note says which."
+  [ "$MRS_MISSED" -eq 0 ] || ui_item warn "$MRS_MISSED merge requests couldn't be read. The note says which."
+  [ "$MRS_LOOKED" != no ] || ui_item warn "Its merge requests weren't looked for, because that needs glab: $(tool_hint glab)"
   [ "$got" -gt 0 ] || [ "$missed" -gt 0 ] || ui_item warn "No Confluence page went with it. Jira lists a ticket's pages under Confluence content, but acli doesn't return them, so name any that matter: $(typed "relay ticket $key --page ADDRESS")"
   ui_stage SENT "OneDrive: Documents/Cowork/relay/tickets/$key.txt and $key.tar.gz"
   prompt="Use remote-pair-run, and start from this ticket, following the skill's section on tickets. With nothing attached, read Documents/Cowork/relay/tickets/$key.txt from my OneDrive, and get the archive it names. Tell me in your own words what it asks for, what you'd need to see to do it, and what isn't clear. Don't change anything yet."
@@ -4171,6 +4354,7 @@ Change code with Copilot Cowork|git|scan
 Review a merge request|glab python3|mr
 Review a branch before the merge request|git|branch
 Start from a Jira ticket|acli python3|ticket
+Bring a ticket's merge requests with it|glab|ticket
 Run Go checks in a review|go|mr
 Lint a review with the repository's pre-commit|pre-commit|mr
 Send a repository's wiki with it|wiki|scan
@@ -4759,7 +4943,7 @@ cmd_complete() {
     scan) printf -- '--branch\n--untracked\n--no-wiki\n--ask\n' ;;
     mr) printf -- '--repo\n--also\n--go-prefix\n--checks\n--no-checks\n--test\n--no-wiki\n--ask\n' ;;
     review) echo --expect ;;
-    ticket) printf -- '--page\n--ask\n' ;;
+    ticket) printf -- '--page\n--no-mrs\n--ask\n' ;;
     ask) printf -- '--scan\n--file\n--from\n--setup\n--skill\n--trigger\n--ask\n' ;;
     branch) printf -- '--against\n--plan\n--no-plan\n--checks\n--no-checks\n--test\n--no-wiki\n--ask\n' ;;
     field-test) printf -- '--clean\n--asks\n' ;;
