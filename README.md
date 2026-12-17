@@ -24,6 +24,16 @@ brew install broxgit/tap/llm-relay
 relay start
 ```
 
+**Your first session.**
+
+1. Run `relay start` in Apple's Terminal. It lists what this Mac is ready for, and what any missing tool needs.
+2. If it gives a time to start, wait until then. Copilot Cowork can take 10 minutes to see a new skill.
+3. Open a new Copilot Cowork session and paste. The prompt is already on your clipboard.
+4. Tell it what you're working on: a ticket, a merge request, a repository or a branch.
+5. Run the one command it gives you, and reply `done`. It takes each step from there.
+
+To try all of it on code that doesn't matter, run `relay practice` instead. It takes about ten minutes.
+
 `relay start` is the one command to begin with. It copies the relay's skills to `Documents/Cowork/skills` in your OneDrive, says what this Mac is set up for, and puts a prompt for Copilot Cowork on your clipboard. Paste it into a new Copilot Cowork session, and Copilot Cowork takes it from there, one step at a time. `relay setup` is where you say where your clones and reviews live.
 
 To update, upgrade and run setup again. `relay start` puts a stale skill right too. The relay tells you when Copilot Cowork's copy of the skill isn't its own. Give Copilot Cowork 10 minutes before a new session, because its copy can lag. Homebrew doesn't check a tap for a new version on every command, so without `brew update` it can say the old version is already installed.
@@ -87,15 +97,16 @@ It waits for OneDrive, shows you what's there, and runs it when you press `y`. T
 | `relay scan` | Puts a branch and your uncommitted changes in OneDrive. |
 | `relay mr <url>` | Puts a GitLab merge request and what it takes to review it in OneDrive. |
 | `relay branch` | Puts your branch in OneDrive for a review before there's a merge request, with the plan if one was kept. |
-| `relay ticket <key>` | Puts a Jira ticket in OneDrive for Copilot Cowork to start from, with any Confluence pages you name. |
+| `relay ticket <key>` | Puts a Jira ticket in OneDrive for Copilot Cowork to start from, with any Confluence pages you name and the merge requests that name it. |
 | `relay review` | Saves the review or the plan Copilot Cowork wrote, when you press `y`. |
 | `relay apply` | Leaves a proven patch in your working tree, when you press `y`. It never commits. |
+| `relay watch <repository>` | Stays open and does each scan, run and apply as Copilot Cowork asks for it. A run or an apply still waits for your key. |
 | `relay ask --setup` | Sets up asking Copilot Cowork from Claude Code, once on each Mac, one step at a time. |
 | `relay ask "<question>"` | Hands Copilot Cowork a question, with a repository to read if you name one. Claude Code runs this itself. |
 | `relay answer` | Shows you Copilot Cowork's answer, and saves it for the assistant when you press `y`. |
 | `relay completion zsh` | Prints tab completion for zsh, or `bash`. Add it to your shell's startup file. |
 
-[Using relay](docs/using.md) has how each one works.
+[Using relay](docs/using.md) has how each one works, with what you'll see and what to do next, and [what to do when something goes wrong](docs/using.md#when-something-goes-wrong).
 
 ## Have Claude ask Copilot
 

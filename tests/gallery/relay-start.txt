@@ -6,6 +6,7 @@
 [2m│[0m   [1m[33m![0m Review a merge request                         needs glab: [36mbrew install glab[0m, then sign in with: [36mglab auth login[0m
 [2m│[0m   [32m✓[0m Review a branch before the merge request       ready
 [2m│[0m   [1m[33m![0m Start from a Jira ticket                       needs acli: [36mbrew tap atlassian/homebrew-acli && brew install acli[0m, then sign in with: [36macli auth login[0m
+[2m│[0m   [1m[33m![0m Bring a ticket's merge requests with it        needs glab: [36mbrew install glab[0m, then sign in with: [36mglab auth login[0m
 [2m│[0m   [1m[33m![0m Run Go checks in a review                      needs go: [36mbrew install go[0m
 [2m│[0m   [1m[33m![0m Lint a review with the repository's pre-commit needs pre-commit: [36mbrew install pre-commit[0m
 [2m│[0m   [1m[33m![0m Send a repository's wiki with it               needs wiki: optional, from github.com/broxgit/llm-wiki

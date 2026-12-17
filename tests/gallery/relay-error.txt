@@ -9,7 +9,7 @@
        relay [--dir ONEDRIVE_FOLDER] run [TASK-FOLDER/DELIVERABLE] [--expect VERSION] [--no-install]
        relay [--dir ONEDRIVE_FOLDER] scan [REPOSITORY]... [--branch NAME | --untracked] [--no-wiki] [--ask]
        relay [--dir ONEDRIVE_FOLDER] mr URL... [--also PATH[@BRANCH]]... [--repo PATH] [--go-prefix PREFIX]... [--checks | --no-checks] [--test COMMAND] [--no-wiki] [--ask]
-       relay [--dir ONEDRIVE_FOLDER] ticket KEY [--page NUMBER_OR_ADDRESS]... [--ask]
+       relay [--dir ONEDRIVE_FOLDER] ticket KEY [--page NUMBER_OR_ADDRESS]... [--no-mrs] [--ask]
        relay [--dir ONEDRIVE_FOLDER] branch [REPOSITORY] [--against NAME] [--plan FILE | --no-plan] [--checks | --no-checks] [--test COMMAND] [--no-wiki] [--ask]
        relay [--dir ONEDRIVE_FOLDER] review TASK-FOLDER/DELIVERABLE [--expect VERSION]
        relay [--dir ONEDRIVE_FOLDER] apply TASK-FOLDER/DELIVERABLE --repo PATH [--expect VERSION]
@@ -61,7 +61,10 @@
          its attachments, as a page to read and as JSON. --page adds a Confluence page, by
          the number in its address, the address itself, or the short address the Share
          button gives, as many times as you like. A
-         ticket's links to pages don't come with it, so name the ones that matter. It asks
+         ticket's links to pages don't come with it, so name the ones that matter. With glab,
+         the merge requests that name the ticket in a title or a description, or that the
+         ticket links, come too, each as a page to read and its diff, and so does a Confluence page one of their
+         descriptions gives the address of. --no-mrs leaves them out. It asks
          before sending anything that looks like a secret, and puts a prompt on the clipboard.
   mr     Fetches a GitLab merge request with glab, and puts it in OneDrive for Copilot Cowork
          to review: its discussions and diff, its source and target branches, the libraries

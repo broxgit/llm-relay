@@ -2618,6 +2618,9 @@ JSON
 cat >"$TA/ABC-15.json" <<'JSON'
 {"key":"ABC-15","fields":{"summary":"One with a secret","description":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"inlineCard","attrs":{"url":"https://site.example/wiki/x/ew"}}]}]},"comment":{"comments":[{"author":{"displayName":"C Person"},"created":"2026-11-02","body":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"password: hunter2hunter2"}]}]}}]},"issuelinks":[],"attachment":[]}}
 JSON
+cat >"$TA/ABC-16.json" <<'JSON'
+{"key":"ABC-16","fields":{"summary":"One with merge requests","description":null,"comment":{"comments":[{"author":{"displayName":"GitLab"},"created":"2026-11-03","body":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"mentioned this in "},{"type":"text","text":"a merge request","marks":[{"type":"link","attrs":{"href":"https://gitlab.com/team/lib/-/merge_requests/9"}}]},{"type":"text","text":" and in https://gitlab.com/team/lib/-/merge_requests/99 and https://gitlab.com/team/big/-/merge_requests/2"}]}]}}]},"issuelinks":[],"attachment":[]}}
+JSON
 cat >"$TA/page-123.json" <<'JSON'
 {"id":"123","title":"Widget design","status":"current","version":{"number":7,"createdAt":"2026-10-30"},"body":{"storage":{"representation":"storage","value":"<h1>Goals</h1><p>Start in under <strong>one</strong> second.</p><ul><li>cache</li><li>lazy <a href=\"https://x.example/load\">load</a></li></ul><ac:structured-macro ac:name=\"code\"><ac:plain-text-body><![CDATA[go run ./cmd]]></ac:plain-text-body></ac:structured-macro>"}}}
 JSON
@@ -2629,13 +2632,36 @@ case "\$*" in
   "jira workitem view ABC-12 --fields *all --json") out "$TA/ABC-12.json" ;;
   "jira workitem view ABC-14 --fields *all --json") out "$TA/ABC-14.json" ;;
   "jira workitem view ABC-15 --fields *all --json") out "$TA/ABC-15.json" ;;
+  "jira workitem view ABC-16 --fields *all --json") out "$TA/ABC-16.json" ;;
   "confluence page view --id 123 --json --body-format storage") out "$TA/page-123.json" ;;
   *) echo "Error: not found" >&2; exit 1 ;;
 esac
 FAKE
 chmod +x "$TB/acli"
+# A ticket's merge requests are asked of GitLab, through a stand-in for glab in a folder of its
+# own, so a test can run without it. GitLab's search for ABC-12 finds ABC-123 as well.
+TGL="$T/ticket-glab"
+mkdir -p "$TGL"
+cat >"$TGL/glab" <<FAKE
+#!/bin/sh
+echo "\${GITLAB_HOST:-default}: \$*" >>"$T/ticket-glab.log"
+case "\$*" in
+  "api merge_requests?scope=all&state=all&search=ABC-12&in=title,description&per_page=50") echo '[{"iid":7,"title":"ABC-12: cache the config","description":"As planned.","source_branch":"work","web_url":"https://gitlab.com/team/svc/-/merge_requests/7"},{"iid":8,"title":"ABC-123: something else","description":"","source_branch":"x","web_url":"https://gitlab.com/team/svc/-/merge_requests/8"},{"iid":4,"title":"Tidy up","description":"","source_branch":"abc-12-tidy","web_url":"https://gitlab.com/team/other/-/merge_requests/4"}]' ;;
+  "api merge_requests?scope=all&state=all&search=ABC-13&"*) echo "401 Unauthorized" >&2; exit 1 ;;
+  "api merge_requests?scope=all&state=all&search="*) echo '[]' ;;
+  "mr view 7 -R team/svc -F json") printf '%s\\n' '{"title":"ABC-12: cache the config","state":"opened","draft":true,"source_branch":"work","target_branch":"main","updated_at":"2026-11-04","author":{"name":"Some One","username":"someone"},"description":"As planned.\n\nSecond line."}' ;;
+  "mr view 4 -R team/other -F json") echo '{"title":"Tidy up","state":"merged","source_branch":"abc-12-tidy","target_branch":"main","description":""}' ;;
+  "mr view 9 -R team/lib -F json") echo '{"title":"Speed it up","state":"merged","source_branch":"ABC-16-speed","target_branch":"main","description":"Design: https://site.example/wiki/spaces/ENG/pages/123/Widget+design"}' ;;
+  "mr view 2 -R team/big -F json") echo '{"title":"A big one","state":"opened","source_branch":"big","target_branch":"main","description":""}' ;;
+  "mr diff 7 -R team/svc --raw") echo 'diff --git a/config.go b/config.go' ;;
+  "mr diff 9 -R team/lib --raw") echo 'diff --git a/lib.go b/lib.go' ;;
+  "mr diff 2 -R team/big --raw") head -c 2000100 /dev/zero | tr '\\0' 'x' ;;
+  *) echo "no such merge request" >&2; exit 1 ;;
+esac
+FAKE
+chmod +x "$TGL/glab"
 # shellcheck disable=SC2120
-tk() { env HOME="$TH" PATH="$TB:$FB:$PATH" "$W" --dir "$TO" ticket "$@" </dev/null 2>&1; }
+tk() { env HOME="$TH" PATH="$TGL:$TB:$FB:$PATH" "$W" --dir "$TO" ticket "$@" </dev/null 2>&1; }
 TD="$TO/Documents/Cowork/relay/tickets"
 tk_unpack() { rm -rf "$T/ticket-unpack" && mkdir -p "$T/ticket-unpack" && tar -xzf "$TD/$1.tar.gz" -C "$T/ticket-unpack"; }
 rm -f "$T/clipboard"
@@ -2651,8 +2677,8 @@ case "$out" in *'THREADS, one line each with its link, channel and date. DECISIO
 refuse "and the clipboard keeps the prompt for Cowork only" grep -q -e 'Slackbot' -e 'Find the discussions' "$T/clipboard"
 # How a ticket looks at a terminal.
 rm -f "$T/clipboard"
-sty_out="$(styled $'\n' env HOME="$TH" PATH="$TB:$FB:$PATH" "$W" --dir "$TO" ticket ABC-12)"
-tkt() { local keys="$1"; shift; env HOME="$TH" PATH="$TB:$FB:$PATH" python3 "$TTY" "$keys" "$W" --dir "$TO" ticket "$@" 2>&1; }
+sty_out="$(styled $'\n' env HOME="$TH" PATH="$TGL:$TB:$FB:$PATH" "$W" --dir "$TO" ticket ABC-12)"
+tkt() { local keys="$1"; shift; env HOME="$TH" PATH="$TGL:$TB:$FB:$PATH" python3 "$TTY" "$keys" "$W" --dir "$TO" ticket "$@" 2>&1; }
 same_kit_words "a styled ticket says what a plain one does" "$sty_out" "$(tkt $'\n' ABC-12)"
 case "$sty_out" in *" PACKED ${ESC_BYTE}[0m  ${ESC_BYTE}[1mABC-12:"*" SENT ${ESC_BYTE}[0m  ${ESC_BYTE}[1mOneDrive: Documents/Cowork/relay/tickets/ABC-12.txt"*"${ESC_BYTE}[1m${ESC_BYTE}[36mNext:${ESC_BYTE}[0m back in Copilot Cowork, reply ${ESC_BYTE}[36mdone${ESC_BYTE}[0m"*) ok "a styled ticket marks what it packed and sent, and its next step" ;; *) bad "a styled ticket marks what it packed and sent, and its next step" "$sty_out" ;; esac
 # At a terminal the prompts stay off the screen. Enter finishes, s swaps in the Slackbot prompt,
@@ -2668,10 +2694,10 @@ check "onto the clipboard" grep -q 'Find the discussions that mention ABC-12' "$
 out="$(tkt p ABC-12)"
 case "$out" in *"Paste this.  It's on your clipboard."*"start from this ticket"*"Ask Slackbot"*"Find the discussions that mention ABC-12"*) ok "p prints both prompts" ;; *) bad "p prints both prompts" "$out" ;; esac
 check "and keeps the prompt for a new session on the clipboard" grep -q 'start from this ticket' "$T/clipboard"
-styled "" env HOME="$TH" PATH="$TB:$FB:$PATH" "$W" --dir "$TO" ticket ABC-12 >/dev/null
+styled "" env HOME="$TH" PATH="$TGL:$TB:$FB:$PATH" "$W" --dir "$TO" ticket ABC-12 >/dev/null
 no_codes_in "a styled ticket writes no code to OneDrive, the home folder or the clipboard" "$TO" "$TH" "$T/clipboard"
 check "nor into the page inside the archive" bash -c "! tar -xzOf '$TD/ABC-12.tar.gz' ticket/ticket.md | grep -q '$ESC_BYTE'"
-sty_out="$(styled "" env HOME="$TH" PATH="$TB:$FB:$PATH" "$W" --dir "$TO" ticket ABC-14)"
+sty_out="$(styled "" env HOME="$TH" PATH="$TGL:$TB:$FB:$PATH" "$W" --dir "$TO" ticket ABC-14)"
 case "$sty_out" in *"${ESC_BYTE}[1m${ESC_BYTE}[33m!${ESC_BYTE}[0m No Confluence page went with it."*"${ESC_BYTE}[36mrelay ticket ABC-14 --page ADDRESS${ESC_BYTE}[0m"*) ok "a styled ticket with no page says so, with the command in colour" ;; *) bad "a styled ticket with no page says so, with the command in colour" "$sty_out" ;; esac
 out14="$(tk ABC-14)"
 case "$out14" in *'Find the discussions that mention ABC-14 or '*) ok "a ticket with no links still gets a prompt for Slackbot" ;; *) bad "a ticket with no links still gets a prompt for Slackbot" "$out14" ;; esac
@@ -2680,7 +2706,7 @@ check "the note names the ticket" grep -qx 'ticket: ABC-12' "$TD/ABC-12.txt"
 check "and its title" grep -qx 'title: Make the widget faster' "$TD/ABC-12.txt"
 check "and the page that came with it" grep -qx '  pages/123.md: Widget design' "$TD/ABC-12.txt"
 check "and that attachments stayed behind" grep -qx 'attachments: not sent' "$TD/ABC-12.txt"
-check "and what the secrets check found" grep -qx 'secrets check: nothing shaped like a secret was found in the ticket or its pages' "$TD/ABC-12.txt"
+check "and what the secrets check found" grep -qx 'secrets check: nothing shaped like a secret was found in the ticket, its pages or its merge requests' "$TD/ABC-12.txt"
 check "the note's hash matches the archive" grep -q "^archive sha256: $(rl_sha "$TD/ABC-12.tar.gz")\$" "$TD/ABC-12.txt"
 tk_unpack ABC-12
 TM="$T/ticket-unpack/ticket/ticket.md"
@@ -2719,7 +2745,7 @@ out="$(tk ABC-15)"; rc=$?
 case "$rc:$out" in 0:*) bad "a ticket that looks like it holds a secret isn't sent with no terminal" "$out" ;; *"ticket ABC-15 has places that look like they hold secrets"*"ticket.md:"*"a line that looks like it sets a password or key"*"It reads the ticket and its pages as they are now."*"needs a terminal"*) ok "a ticket that looks like it holds a secret isn't sent with no terminal" ;; *) bad "a ticket that looks like it holds a secret isn't sent with no terminal" "$out" ;; esac
 case "$out" in *hunter2*) bad "and the secret isn't printed" "$out" ;; *) ok "and the secret isn't printed" ;; esac
 check "nothing reached OneDrive" test ! -e "$TD/ABC-15.txt"
-out="$(env HOME="$TH" PATH="$TB:$FB:$PATH" python3 "$TTY" y "$W" --dir "$TO" ticket ABC-15 2>&1)"
+out="$(env HOME="$TH" PATH="$TGL:$TB:$FB:$PATH" python3 "$TTY" y "$W" --dir "$TO" ticket ABC-15 2>&1)"
 case "$out" in *"Send ticket ABC-15 to OneDrive anyway? [y]es, [n]o: "*"PACKED  ABC-15"*) ok "at a terminal it asks, and y sends it" ;; *) bad "at a terminal it asks, and y sends it" "$out" ;; esac
 # A short Confluence address, the kind the Share button gives, is the page's number written
 # another way. /x/ew is page 123, so the relay reads it with nothing asked of Confluence.
@@ -2740,6 +2766,61 @@ refuse "relay ticket needs a key" tk
 out="$(tk 'not a key')"
 case "$out" in *"that doesn't look like a ticket's key"*) ok "something that isn't a key is refused" ;; *) bad "something that isn't a key is refused" "$out" ;; esac
 refuse "one ticket at a time" tk ABC-12 ABC-14
+# A ticket's merge requests come with it. Jira's development panel isn't in what acli returns,
+# so they are the ones that name the key, asked of GitLab, and the ones the ticket's text links.
+rm -f "$T/ticket-glab.log"
+out="$(tk ABC-12)"
+case "$out" in *"PACKED  ABC-12: comments 1, linked tickets 1, attachments 1, Confluence pages 1, merge requests 2"*) ok "relay ticket brings the merge requests that name the ticket" ;; *) bad "relay ticket brings the merge requests that name the ticket" "$out" ;; esac
+check "it asked the GitLab glab is set up for, with nothing remembered" grep -q '^default: api merge_requests?scope=all&state=all&search=ABC-12&' "$T/ticket-glab.log"
+check "the note names one, with its state and title, its diff and the command for more" grep -qx '  mrs/team-svc-7.md: team/svc!7, opened, ABC-12: cache the config. Its diff is mrs/team-svc-7.diff.patch. For its discussions and its code: relay mr https://gitlab.com/team/svc/-/merge_requests/7' "$TD/ABC-12.txt"
+check "one that names the ticket in its branch alone is kept" grep -q '^  mrs/team-other-4.md: team/other!4, merged, Tidy up. glab couldn.t read its diff' "$TD/ABC-12.txt"
+refuse "one for ABC-123 is not ABC-12's" grep -q -e 'merge_requests/8' -e 'svc-8' "$TD/ABC-12.txt"
+refuse "and is never fetched" grep -q 'mr view 8 ' "$T/ticket-glab.log"
+tk_unpack ABC-12
+TMR="$T/ticket-unpack/ticket/mrs/team-svc-7.md"
+check "the merge request is a page to read" grep -qx '# team/svc!7: ABC-12: cache the config' "$TMR"
+check "with its state, branches and address" bash -c "grep -qx -- '- state: opened' '$TMR' && grep -qx -- '- draft: yes' '$TMR' && grep -qx -- '- branch: work, into main' '$TMR' && grep -qx -- '- address: https://gitlab.com/team/svc/-/merge_requests/7' '$TMR'"
+check "and its description" grep -qx 'Second line.' "$TMR"
+check "its diff is beside it" grep -q '^diff --git a/config.go' "$T/ticket-unpack/ticket/mrs/team-svc-7.diff.patch"
+check "one with no diff has none" test ! -e "$T/ticket-unpack/ticket/mrs/team-other-4.diff.patch"
+out="$(tk ABC-14)"
+case "$out" in *"Confluence pages 0, merge requests 0"*) ok "a ticket with none says so" ;; *) bad "a ticket with none says so" "$out" ;; esac
+check "and so does its note" grep -qx 'merge requests: none found that name ABC-14 in a title or a description, or that the ticket links' "$TD/ABC-14.txt"
+tk_unpack ABC-14
+check "and the archive has no folder for them" test ! -e "$T/ticket-unpack/ticket/mrs"
+# GitLab's Jira integration comments on the ticket with the merge request's address.
+out="$(tk ABC-16)"
+case "$out" in *"Confluence pages 1, merge requests 2"*"1 merge requests couldn't be read. The note says which."*) ok "a merge request the ticket's text links is fetched, and one that can't be read is said" ;; *) bad "a merge request the ticket's text links is fetched, and one that can't be read is said" "$out" ;; esac
+check "the note says which couldn't be read" grep -qx "  https://gitlab.com/team/lib/-/merge_requests/99: glab couldn't read it, so it isn't here" "$TD/ABC-16.txt"
+check "a Confluence page in a merge request's description comes too" grep -qx '  pages/123.md: Widget design' "$TD/ABC-16.txt"
+check "a diff that is too big stays behind, and the note says so" grep -q "^  mrs/team-big-2.md: team/big!2, opened, A big one. Its diff is 2000100 bytes, so it isn't here. For all of it: relay mr https://gitlab.com/team/big/-/merge_requests/2\$" "$TD/ABC-16.txt"
+tk_unpack ABC-16
+check "and it isn't in the archive" test ! -e "$T/ticket-unpack/ticket/mrs/team-big-2.diff.patch"
+check "while a small one is" test -s "$T/ticket-unpack/ticket/mrs/team-lib-9.diff.patch"
+# A GitLab the relay has a clone from is asked by name.
+TKC="$TH/.config/llm-relay/clones"
+mkdir -p "$TH/.config/llm-relay"
+printf 'git.corp.example/team/svc\t/nowhere\t2026-11-01\n' >"$TKC"
+rm -f "$T/ticket-glab.log"
+env -u XDG_CONFIG_HOME HOME="$TH" PATH="$TGL:$TB:$FB:$PATH" "$W" --dir "$TO" ticket ABC-14 </dev/null >/dev/null 2>&1
+check "a GitLab the relay has a clone from is the one asked" grep -q '^git.corp.example: api merge_requests?scope=all&state=all&search=ABC-14&' "$T/ticket-glab.log"
+rm -f "$TKC"
+out="$(tk ABC-14 --no-mrs)"
+case "$out" in *"merge requests"*) bad "--no-mrs leaves them out" "$out" ;; *"PACKED  ABC-14: comments 0, linked tickets 0, attachments 0, Confluence pages 0"*) ok "--no-mrs leaves them out" ;; *) bad "--no-mrs leaves them out" "$out" ;; esac
+check "and the note says why" grep -qx 'merge requests: not looked for, because the user ran it with --no-mrs' "$TD/ABC-14.txt"
+# glab is optional: with none, the ticket still goes.
+out="$(env HOME="$TH" PATH="$TB:$FB:$NO_GLAB" "$W" --dir "$TO" ticket ABC-14 </dev/null 2>&1)"; rc=$?
+case "$rc:$out" in 0:*"PACKED  ABC-14: comments 0, linked tickets 0, attachments 0, Confluence pages 0"*"Its merge requests weren't looked for, because that needs glab: brew install glab"*) ok "with no glab the ticket still goes, and says what glab would add" ;; *) bad "with no glab the ticket still goes, and says what glab would add" "$out" ;; esac
+check "and the note tells Cowork to ask" grep -q '^merge requests: not looked for, because this Mac has no glab' "$TD/ABC-14.txt"
+# A search glab can't make is said, and never stops the ticket.
+cp "$TA/ABC-14.json" "$TA/ABC-13.json"
+sed -i.bak 's/ABC-14/ABC-13/' "$TA/ABC-13.json" && rm -f "$TA/ABC-13.json.bak"
+sed -i.bak 's|^  "jira workitem view ABC-14 \(.*\)ABC-14.json" ;;$|&\
+  "jira workitem view ABC-13 \1ABC-13.json" ;;|' "$TB/acli" && rm -f "$TB/acli.bak"
+out="$(tk ABC-13)"; rc=$?
+case "$rc:$out" in 0:*"merge requests 0"*) ok "a search glab can't make doesn't stop the ticket" ;; *) bad "a search glab can't make doesn't stop the ticket" "$out" ;; esac
+check "and the note says it wasn't searched" grep -q "^  the GitLab that glab is set up for: glab couldn't search it, so its merge requests weren't looked for. Check: glab auth status\$" "$TD/ABC-13.txt"
+check "the skill says how a ticket's merge requests come" grep -q 'ticket/mrs/<name>.md' "$SK/SKILL.md"
 NO_ACLI=""
 OLD_IFS="$IFS"
 IFS=:

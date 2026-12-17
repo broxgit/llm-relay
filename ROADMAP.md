@@ -41,6 +41,7 @@ Things that have never been run for real. Treat them as unproven until crossed o
 - `relay branch` and a plan saved through `relay review`, with real Cowork. Smoke tests only. Not known: whether Cowork does the second pass against the plan, and whether a plan written in a chat makes a good file.
 - The stages, with real Cowork. They are text in the skill. Not known: whether Cowork keeps to them or goes straight to code when a ticket looks simple, and whether saying the stage aloud helps.
 - `relay ticket`, with real `acli`, real Jira and real Cowork. Smoke tests only, against a stand-in for `acli` built from the shapes the work Mac's `acli` printed. Not known: how a real ticket with a long description and many comments reads, what real Confluence pages lose as plain text, and whether Cowork works well from it.
+- A ticket's merge requests, with real `glab` and a real GitLab. Smoke tests only, against a stand-in for `glab`. Not known: whether `glab api` reaches the right GitLab when run outside a clone on a Mac with no remembered clones, how long a search across every project takes on a large GitLab, whether its search finds a key written with a hyphen, and how many merge requests name a ticket only in a branch, which the search doesn't see.
 - A run from a terminal app other than Apple's Terminal. The relay's refusal message has only run against an imitation. Why iTerm was refused once, and not later, is unknown.
 - Cowork's review findings against a Claude review of the same merge request. Never compared.
 - Attempts on real code. The field test's two attempts were planted. Not known: whether Cowork writes real alternatives or pads a deliverable, and how long several builds take in one run.
@@ -49,6 +50,14 @@ Things that have never been run for real. Treat them as unproven until crossed o
 - `relay field-test --clean` run from inside the test repository, since 0.2.3. Smoke tests only.
 
 ## Done
+
+### A ticket brings its merge requests, and the guide holds your hand (2026-12-17)
+
+- **Why:** asked for on 2026-12-17: a ticket should bring its linked merge requests and Confluence pages without being told. And the user guide had grown by feature, so three commands had no walkthrough and some of what it quoted was out of date.
+- **What changed (0.2.32):** `relay ticket` asks GitLab, through `glab`, for the merge requests that name the ticket's key in a title or a description, and follows a merge request's address in the ticket's text. Each comes as `ticket/mrs/<name>.md` with its diff beside it, up to ten, and the note gives the `relay mr` command for its discussions and code. A Confluence page whose address is in one of their descriptions comes too. `glab` stays optional for a ticket, and `--no-mrs` leaves them out. `relay start` lists it as its own line.
+- **What was learned first:** Atlassian's `acli` reference, read on 2026-12-17, has no command for a ticket's remote links, none for its development panel, and no raw API command. So Jira's own list of a ticket's merge requests and its "Confluence content" still can't be read without a token.
+- **The guide:** `docs/using.md` opens with how the pieces fit and a list of the words it uses, and Start here has a first session in seven steps. `relay watch`, `relay review` and `relay apply` have walkthroughs of their own. Share your code, A round, Start from a ticket and Review a merge request lead with the command, what you'll see and what to do next. The README has a first session and `relay watch` in its table.
+- **Not in it:** pages listed under "Confluence content" that nothing else gives the address of, a merge request that names the ticket only in its branch, and attachments.
 
 ### `relay watch`: Copilot Cowork asks, and the Mac does it (2026-11-17)
 

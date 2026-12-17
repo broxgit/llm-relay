@@ -2,9 +2,20 @@
 
 Copilot Cowork can't reach your files or run your build, but it can still change your code. It publishes a folder to OneDrive, you run one command, and the report goes back. Check that your company allows your code in OneDrive and through its tenant.
 
+**How it fits together.** Three things pass between your Mac and Copilot Cowork, all of them through OneDrive:
+
+1. **You send Copilot Cowork something to read:** your code with `relay scan`, a ticket with `relay ticket`, a branch with `relay branch`, or a merge request with `relay mr`.
+2. **Copilot Cowork publishes something back:** a change to try, a review, or a plan.
+3. **You take it with one command, and press a key first:** `relay run` tries a change, `relay review` saves a review or a plan, and `relay apply` puts a proven fix in your working tree. Nothing from Copilot Cowork runs or lands on your Mac until you press that key.
+
+You don't have to remember any of these. `relay start` sets Copilot Cowork up, and from then on it hands you each command when it's needed.
+
+**New here?** Read [Start here](#start-here), then try [Practice first](#practice-first). The rest of this page is for looking things up.
+
 **Contents**
 
 - [What do you want to do?](#what-do-you-want-to-do): a task, and the command for it
+- [Words used here](#words-used-here): a skill, a note, a deliverable and the rest
 - [Start here](#start-here): `relay start`, the first command
 - [How a piece of work goes](#how-a-piece-of-work-goes): the stages of a job
 - [Practice first](#practice-first): a whole round on code that doesn't matter
@@ -14,9 +25,13 @@ Copilot Cowork can't reach your files or run your build, but it can still change
 - [Share your code](#share-your-code): `relay scan`
 - [A round](#a-round): `relay run`
 - [Several attempts in one round](#several-attempts-in-one-round)
+- [Put a proven fix in your working tree](#put-a-proven-fix-in-your-working-tree): `relay apply`
 - [Start from a ticket](#start-from-a-ticket): `relay ticket`
 - [Review a branch before the merge request](#review-a-branch-before-the-merge-request): `relay branch`
 - [Review a merge request](#review-a-merge-request): `relay mr`
+- [Save a review or a plan](#save-a-review-or-a-plan): `relay review`
+- [How mr, ticket and branch end](#how-mr-ticket-and-branch-end)
+- [Let Copilot Cowork ask for each step](#let-copilot-cowork-ask-for-each-step): `relay watch`
 - [Have Copilot Cowork walk you through a test](#have-copilot-cowork-walk-you-through-a-test): `relay field-test`
 - [Ask Copilot Cowork from Claude Code](#ask-copilot-cowork-from-claude-code): `relay ask` and `relay answer`
 - [When something goes wrong](#when-something-goes-wrong)
@@ -30,17 +45,30 @@ Copilot Cowork can't reach your files or run your build, but it can still change
 | Begin, and not sure where | `relay start` | [Start here](#start-here) |
 | Try it safely first | `relay practice` | [Practice first](#practice-first) |
 | Fix a bug or change code with Copilot Cowork | `relay scan ~/code/thing`, then the `relay run` command Copilot Cowork gives you | [Share your code](#share-your-code), [A round](#a-round) |
-| Start from a Jira ticket | `relay ticket ABC-123` | [Start from a ticket](#start-from-a-ticket) |
+| Start from a Jira ticket, with its merge requests | `relay ticket ABC-123` | [Start from a ticket](#start-from-a-ticket) |
 | Check my branch before I push | `relay branch` | [Review a branch before the merge request](#review-a-branch-before-the-merge-request) |
 | Review a teammate's merge request | `relay mr <url>` | [Review a merge request](#review-a-merge-request) |
-| Save the review or plan Copilot Cowork wrote | `relay review <task-folder>/<deliverable>` | [Review a merge request](#review-a-merge-request) |
-| Put a fix Copilot Cowork proved in my working tree | `relay apply <task-folder>/<deliverable> --repo ~/code/thing` | [Several attempts in one round](#several-attempts-in-one-round), [`apply`](#apply) |
+| Save the review or plan Copilot Cowork wrote | `relay review <task-folder>/<deliverable>` | [Save a review or a plan](#save-a-review-or-a-plan) |
+| Put a fix Copilot Cowork proved in my working tree | `relay apply <task-folder>/<deliverable> --repo ~/code/thing` | [Put a proven fix in your working tree](#put-a-proven-fix-in-your-working-tree) |
+| Stop carrying a command to the terminal for every step | `relay watch ~/code/thing` | [Let Copilot Cowork ask for each step](#let-copilot-cowork-ask-for-each-step) |
 | Let Copilot Cowork use my own Claude skills | `relay setup --skills NAME:NAME` | [Your own skills in Copilot Cowork](#your-own-skills-in-copilot-cowork) |
 | Have Claude Code ask Copilot Cowork a question | `relay ask --setup`, once | [Ask Copilot Cowork from Claude Code](#ask-copilot-cowork-from-claude-code) |
 | Change where reviews and clones live | `relay setup` | [Settings](#settings) |
 | Get tab completion | `relay completion zsh` | [Settings](#settings) |
 | Test relay on my Mac, or help improve it | `relay field-test` | [Have Copilot Cowork walk you through a test](#have-copilot-cowork-walk-you-through-a-test) |
 | Something isn't working | `relay start` says what each thing needs | [When something goes wrong](#when-something-goes-wrong) |
+
+## Words used here
+
+- **Skill.** Instructions Copilot Cowork reads when a session starts. The relay's own tell it how to work with your Mac, and `relay start` copies them to `Documents/Cowork/skills` in your OneDrive.
+- **Note.** A small text file the relay writes in OneDrive beside whatever it sends. It tells Copilot Cowork what was sent and where. When a command ends with `tell Copilot Cowork: read Documents/Cowork/relay/scans/thing.txt`, that file is the note.
+- **Scan.** A copy of a repository, put in OneDrive by `relay scan` for Copilot Cowork to read.
+- **Deliverable.** What Copilot Cowork publishes for you: a folder in OneDrive that holds a change to try, a review, or a plan. Its name has two parts, `<task-folder>/<deliverable>`. Copilot Cowork writes both into the command it gives you, so you never make them up.
+- **Version, and `--expect`.** Copilot Cowork can publish the same deliverable more than once. `--expect 3` says you mean its third version, and the command stops if OneDrive has another.
+- **Round.** One turn of the loop: Copilot Cowork publishes a change, you run it with `relay run`, and the report goes back.
+- **Report.** Everything a run printed. A copy goes to OneDrive for Copilot Cowork, and one stays in `~/pair-run-reports`.
+- **YOUR TURN.** The block Copilot Cowork uses for a step that is yours: the command, and what to tell it afterwards. The relay ends its own commands with the same words.
+- **`done`.** What you reply in Copilot Cowork once a command has finished. It then reads what the command left in OneDrive.
 
 ## Start here
 
@@ -49,6 +77,33 @@ relay start
 ```
 
 It's the only command you need to know to begin, and it's worth running at the start of any session.
+
+**Your first session, step by step.**
+
+1. **Install the relay,** as the [README](../README.md#install) says, and check that OneDrive is signed in to your work account and syncing.
+2. **Run `relay start`** in Apple's Terminal.
+3. **Read its list.** Each thing the relay does is marked ready, or says the tool it needs and the command that installs it. Install only what you need today: changing code needs nothing more than git.
+4. **Wait, if it gives a time.** If it had to install its skills, it says what time to start, because Copilot Cowork can take 10 minutes to see them.
+5. **Open a new Copilot Cowork session and paste.** The prompt is already on your clipboard.
+6. **Answer its question,** "What are you working on?", with a ticket's key, a merge request's address, a repository, or a branch.
+7. **Do what its YOUR TURN block says.** It is one command to run in your terminal, and one thing to tell it afterwards, usually `done`.
+
+**What you'll see.** Something like this, with a tick for what is ready and a `!` for what needs something:
+
+```
+●  THIS MAC   What you can do on this Mac
+│   ✓ Try a practice round first                     ready
+│   ✓ Change code with Copilot Cowork                ready
+│   ! Review a merge request                         needs glab: brew install glab, then sign in with: glab auth login
+│   ...
+◆ YOUR TURN
+
+   1   Open a new Copilot Cowork session and paste the prompt.  📋 A prompt for Copilot Cowork is on your clipboard.
+
+Next: open a new Copilot Cowork session and paste it.
+```
+
+**What it does.**
 
 - **It gets Copilot Cowork the relay's skills.** If Copilot Cowork has none, or an older relay's after an upgrade, it installs them and tells you when to start, by the clock, because Copilot Cowork can take 10 minutes to see a new skill.
 - **It keeps Claude Code's copy of the relay-ask skill current too,** if you have set up asking Copilot Cowork. It never adds that skill where there was none.
@@ -105,7 +160,7 @@ The [README](../README.md#install) has how to install it. With OneDrive syncing,
 relay setup
 ```
 
-It copies a skill called `remote-pair-run` to `Documents/Cowork/skills` in your work OneDrive, and Copilot Cowork finds it when a new session starts. Run it again to update the skill. If you have several work OneDrive folders, name one with `--dir`, before or after `setup`. If you use it for Go, attaching the Linux Go tarball from [go.dev/dl](https://go.dev/dl/) lets Copilot Cowork compile in its own sandbox first.
+`relay start` already does the first part of this, so you need `relay setup` only to change a setting or to update the skills by hand. It copies the relay's skills to `Documents/Cowork/skills` in your work OneDrive, and Copilot Cowork finds them when a new session starts. The main one is `remote-pair-run`. The others are `relay-field-test`, for the guided test, and `relay-answer`, for questions from Claude Code. Run it again to update them. If you have several work OneDrive folders, name one with `--dir`, before or after `setup`. If you use it for Go, attaching the Linux Go tarball from [go.dev/dl](https://go.dev/dl/) lets Copilot Cowork compile in its own sandbox first.
 
 The first time, it asks where your clones and reviews live. `--clones` and `--reviews` answer for you, and [Settings](#settings) has where they are kept.
 
@@ -182,30 +237,57 @@ A skill can hold rules you wouldn't want in the company's cloud, so check what y
 
 ## Share your code
 
-Run this, then tell Copilot Cowork what it prints. At a terminal that line is also put on your clipboard, and scans within two minutes of each other add up there, so you can paste once for several. Give the folder as an argument, so you don't have to change folder first. Give several folders to scan several repositories at once:
+Copilot Cowork can't see your files, so the first step of most work is to put a copy of the repository in OneDrive. It needs only git.
 
 ```bash
 relay scan ~/code/thing
+```
+
+Give the folder as an argument, so you don't have to change folder first. With no folder, it scans the one you are in. Give several folders to scan several repositories at once:
+
+```bash
 relay scan ~/code/thing ~/code/other
 ```
 
-With no folder, it scans the one you are in. Each repository is its own scan with its own secrets question, and one you refuse doesn't stop the rest. The prompt on your clipboard names every scan that was sent.
+**What you'll see.** If it finds anything shaped like a secret, it lists where and asks before it sends. Then:
+
+```
+●  SCANNED   thing: ABC-123-retry at 4f2a91c · 81200 bytes · uncommitted changes: yes
+●  SENT   OneDrive: Documents/Cowork/relay/scans/thing.txt and thing.tar.gz
+◆ YOUR TURN
+
+Next: tell Copilot Cowork: read Documents/Cowork/relay/scans/thing.txt
+```
+
+**What to do next.** Tell Copilot Cowork what the last line says. At a terminal that line is also on your clipboard, so you can paste it. Scans within two minutes of each other add up there, so you paste once for several. Then say what you want changed, and Copilot Cowork starts [a round](#a-round).
+
+**Scan again after your own edits.** A scan is a copy as of the moment you ran it. When you change the code, or pull, run the same command again so Copilot Cowork isn't working from old code.
+
+The rest of this section is what a scan holds and how to change that.
+
+### What a scan holds
 
 It puts the current branch and your uncommitted changes in OneDrive, at `Documents/Cowork/relay/scans`, so you don't have to attach anything. That includes the branch's whole history.
+
+Each repository is its own scan with its own secrets question, and one you refuse doesn't stop the rest. The prompt on your clipboard names every scan that was sent.
 
 **Untracked files stay out unless you ask.** Add `--untracked` and each untracked file goes too, as a new file in the same patch, if it's 5 MB or less. The secrets check reads them first. A folder that is a repository of its own, a link to a folder, and a bigger file stay out, and the command names them. Files that `.gitignore` names never go.
 
 Every scan also lists what it doesn't hold, in `files-not-sent.txt`: untracked files and ignored ones, with their sizes, and each ignored folder as one line, such as `node_modules/`. Only names and sizes go: nothing in those files is read or sent. So Copilot Cowork knows a file exists, and can ask you for it, instead of guessing.
 
+A scan is named after the repository's folder. When two repositories share a folder name, as a service's code and its deployment folder can, the second takes its parent folder's name in front, and the command says so. Neither replaces the other.
+
+### The secrets check
+
 **It looks for secrets first.** Before `relay scan` or `relay mr` sends code, it looks in the files for private keys, access tokens, lines in settings files that set a password or key, and files named like keys or credentials. If it finds any, it lists where they are, without printing them, and asks before it sends. That question needs a terminal, and no flag answers it for you. Say no, and nothing is sent.
 
 It asks once for a repository. A yes is kept with a mark of what was found, and you're asked again only when that changes: a new file, a new kind of thing, or more of them. A line that only moved doesn't count. Until then a scan says how many places it found and that they're the same as before, and sends. Add `--ask` to `relay scan` or `relay mr` to be asked again. The kept answer is only used when you're at a terminal, so a script or an agent on your Mac is still refused.
 
-**It fetches first.** When the repository has an origin, the scan fetches from it before it sends, which changes no branch and no file of yours. The scan's note then says `origin's default branch:` and `against origin:`, for example `level with origin/master` or `work is 3 commits behind origin/work`. If origin couldn't be reached, the line says it is as of your last fetch. Copilot Cowork tells you when you are not level with origin, or not on its default branch, and asks if that's the code to work from.
-
 It goes by shape, so it can miss a secret, and it can flag something harmless. It reads the files at the commit being sent, and your uncommitted changes to them, and not the history, which goes too. So a repository that holds credentials, or ever did, is one to think about before you scan it, whatever the check says. If the check stops a scan you want to send, [When something goes wrong](#when-something-goes-wrong) has what to do.
 
-A scan is named after the repository's folder. When two repositories share a folder name, as a service's code and its deployment folder can, the second takes its parent folder's name in front, and the command says so. Neither replaces the other.
+### Is it the code you mean?
+
+**It fetches first.** When the repository has an origin, the scan fetches from it before it sends, which changes no branch and no file of yours. The scan's note then says `origin's default branch:` and `against origin:`, for example `level with origin/master` or `work is 3 commits behind origin/work`. If origin couldn't be reached, the line says it is as of your last fetch. Copilot Cowork tells you when you are not level with origin, or not on its default branch, and asks if that's the code to work from.
 
 To share a different branch without leaving yours, add `--branch`. It fetches, and sends that branch as origin has it, or your local copy if origin doesn't have it. Your checkout isn't touched, and uncommitted changes stay out:
 
@@ -213,17 +295,30 @@ To share a different branch without leaving yours, add `--branch`. It fetches, a
 relay scan --branch master
 ```
 
+### Your wiki goes too
+
 If you use [llm-wiki](https://github.com/broxgit/llm-wiki) and a wiki covers the repository, its `index.md` and compiled pages go too, and the command says so. Copilot Cowork reads them before it plans, so you don't have to repeat your rules. It gets a read-only copy, as of that scan, and can't save notes. Raw notes, other wikis and the shared wiki stay on your machine. Check that your company allows that wiki's content in OneDrive and through its tenant, or add `--no-wiki`. The relay finds the wiki with `wiki which`, run from the repository's folder. To use one collection of wikis instead, set `WIKIS_DIR` for the command. With no `wiki` command installed, it says so in one line and sends no wiki.
 
 ## A round
 
-Ask Copilot Cowork to change something. Each round goes like this:
+A round is how a change from Copilot Cowork gets tried on your Mac. Share the code first, with [`relay scan`](#share-your-code), then ask Copilot Cowork to change something. It writes the change and a script that tests it, publishes both to OneDrive as a deliverable, and gives you one command:
 
-1. It gives you one command, `relay run` with a version number. The command waits for OneDrive to catch up, and copies the files out once every one matches what Copilot Cowork published.
-2. It shows you what's there. Press `y` to run it, `v` to read the files first, or `n` to stop. The answer has to be typed at the terminal: it can't be piped in, and no setting answers for you. It runs on your machine, so read what Copilot Cowork says it will change. The run compares the new output with the old, and restores what it touched. It never commits or pushes.
-3. The report goes to OneDrive by itself, only if a run happened, and a copy stays in `~/pair-run-reports`. You see all of it in your terminal as it runs. Tell Copilot Cowork `done`, and it reads the report.
+```bash
+relay run <task-folder>/<deliverable> --expect 3
+```
 
-Run `relay run` in Apple's Terminal. macOS can refuse other terminal apps on OneDrive files that aren't downloaded yet. If it does, or if OneDrive never catches up and the command gives up after 10 minutes, [When something goes wrong](#when-something-goes-wrong) has what to do.
+Copilot Cowork fills in the names and the number. Run it in Apple's Terminal. Each round then goes like this:
+
+1. **It waits for OneDrive.** The command waits for OneDrive to catch up, and copies the files out once every one matches what Copilot Cowork published. It runs that checked copy, so nothing that changes in OneDrive afterwards can slip in.
+2. **It shows you what's there, and asks.** You see the list of files and `Run it?`, with the keys `[y]es  [v]iew the files  [n]o`. Press `v` to read the files first, `y` to run it, or `n` to stop. The answer has to be typed at the terminal: it can't be piped in, and no setting answers for you. It runs on your machine, so read what Copilot Cowork says it will change.
+3. **It runs.** You see all of it in your terminal as it happens. The run compares the new output with the old, and restores what it touched. It never commits or pushes.
+4. **The report goes back by itself,** only if a run happened, and a copy stays in `~/pair-run-reports`.
+
+**What to do next.** Tell Copilot Cowork `done`, and it reads the report. If the run failed, it fixes its change and gives you the same command with the next number. If it passed, it gives you [`relay apply`](#put-a-proven-fix-in-your-working-tree), which puts the change in your working tree.
+
+**Run it in Apple's Terminal.** macOS can refuse other terminal apps on OneDrive files that aren't downloaded yet. If it does, or if OneDrive never catches up and the command gives up after 10 minutes, [When something goes wrong](#when-something-goes-wrong) has what to do.
+
+If a round for every step gets tiring, [`relay watch`](#let-copilot-cowork-ask-for-each-step) stays open and does each one as Copilot Cowork asks, with the same keypress.
 
 ## Several attempts in one round
 
@@ -231,26 +326,88 @@ When Copilot Cowork can see two or three plausible fixes, it can put them all in
 
 `relay apply` then applies only the attempt that passed. It takes that from the report your Mac kept in `~/pair-run-reports` when it last ran exactly those files, and never from OneDrive. If no run has passed, or the files have changed since the run, it applies nothing and says to run it first.
 
-This needs the skill from this version, so run `relay setup` after updating.
+## Put a proven fix in your working tree
+
+A run proves a change without leaving it in your repository: it restores what it touched. `relay apply` puts it there. Copilot Cowork gives you the command after a run that passed:
+
+```bash
+relay apply <task-folder>/<deliverable> --repo ~/code/thing --expect 3
+```
+
+Run it in Apple's Terminal. `--repo` is the repository to change.
+
+**What you'll see.** The deliverable, its version, the repository and its branch, the attempt that passed if there were attempts, and the list of patches. It warns if no run of that version has passed on this Mac. Then it asks `Apply it, uncommitted?`, with the keys `[y]es  [v]iew the files  [n]o`. After a yes it says `Applied, and nothing is committed`, prints the `git diff` command to look it over, and shows `git status --short`.
+
+**What to do next.** Read the diff, run your own tests, and commit it yourself. The relay never commits or pushes. Then scan again, so Copilot Cowork sees the code as it now is.
+
+**It is all or nothing.** If any patch doesn't apply, it undoes the others and leaves the repository as it was. That usually means the code changed since the scan: scan again, and ask Copilot Cowork to redo the change.
 
 ## Start from a ticket
 
-Most work starts from a ticket, and Copilot Cowork can't reach Jira or Confluence. Your Mac can, through `acli`, Atlassian's own command-line tool. `relay ticket` fetches the ticket and what you name with it, and puts it in OneDrive for Copilot Cowork to start from. It needs `acli` and `python3`, and `relay start` says whether you have them. Sign in to `acli` once with `acli auth login`, which opens your browser. The relay never sees a token.
+Most work starts from a ticket, and Copilot Cowork can't reach Jira, Confluence or GitLab. Your Mac can. `relay ticket` fetches the ticket, the Confluence pages you name and the merge requests that name it, and puts them in OneDrive for Copilot Cowork to start from.
+
+**Before the first one.**
+
+- It needs `acli`, Atlassian's own command-line tool, and `python3`. `relay start` says whether you have them, and how to get them.
+- Sign in to `acli` once with `acli auth login`, which opens your browser. The relay never sees a token.
+- `glab` is optional. With it, signed in with `glab auth login`, the ticket's merge requests come too.
 
 ```bash
 relay ticket ABC-123
 ```
 
-- It fetches the ticket: description, comments, linked tickets and the names of its attachments. It writes them as a page to read and as JSON, with people's emails and account ids taken out, and puts both in OneDrive with a prompt for Copilot Cowork on your clipboard.
-- **Confluence pages are named by you.** Jira lists a ticket's linked pages under "Confluence content", but `acli` doesn't return them, so they don't come with the ticket. Copy a page's address from there. Add `--page` with the page's address as your browser shows it, short (ending `/x/AbCd`) or full, or the page's number, as many times as you like. A page whose address, short or full, is written in the ticket's description or a comment is found for you.
-- **Attachments aren't sent.** Attach one in Copilot Cowork if it matters.
-- **It also prints a prompt for Slackbot,** built from the ticket's key, title and linked tickets. If your team talks in Slack, paste it there and bring the answer to Copilot Cowork. The relay never talks to Slack itself. It asks Slackbot to answer under the headings THREADS, DECISIONS, OPEN QUESTIONS, PEOPLE and NOT FOUND. Copilot Cowork writes its own, more pointed one for you to paste.
-- **It looks for secrets first,** as a scan does, and asks before sending. Tickets and pages can hold credentials.
-- A ticket can also hold customer names and incident details. Check what your company allows in OneDrive and through its tenant.
+**What you'll see.** If anything looks like a secret, it lists where and asks first. Then:
 
-**What you'll see.** A line like `Packed ABC-123: ..., Confluence pages 1, 4210 bytes`, then `Sent to OneDrive: Documents/Cowork/relay/tickets/ABC-123.txt and ABC-123.tar.gz`. If no page went with it, it says so and how to name one. If a page couldn't be read, it says how many, and the note in OneDrive says which. Then it ends as [mr, ticket and branch end](#how-mr-ticket-and-branch-end) says.
+```
+●  PACKED   ABC-123: comments 4, linked tickets 2, attachments 1, Confluence pages 1, merge requests 2 · 4210 bytes
+●  SENT   OneDrive: Documents/Cowork/relay/tickets/ABC-123.txt and ABC-123.tar.gz
+◆ YOUR TURN
+
+Next: back in Copilot Cowork, reply done
+```
+
+If no page went with it, it says so and how to name one. If a page or a merge request couldn't be read, it says how many, and the note in OneDrive says which. Then it ends as [mr, ticket and branch end](#how-mr-ticket-and-branch-end) says.
 
 **What to do next.** Reply `done` in the Copilot Cowork session that asked for it, or paste the prompt into a new one. Copilot Cowork says what the ticket asks for, what it would need to see, and what isn't clear, and changes nothing until you say what to work on. When it needs the code, share it with [`relay scan`](#share-your-code).
+
+### What comes with the ticket
+
+- **The ticket itself:** its description, comments, linked tickets and the names of its attachments. It is written as a page to read and as JSON, with people's emails and account ids taken out.
+- **Confluence pages whose address is written in the ticket.** An address in the description or a comment, short or full, is found for you.
+- **Its merge requests, if you have `glab`.** Each comes as a page to read, with its state, branches and description, and its diff. [Its merge requests](#its-merge-requests), below, has how they are found.
+- **Attachments aren't sent.** Attach one in Copilot Cowork if it matters.
+
+### Confluence pages you name
+
+Jira lists a ticket's linked pages under "Confluence content", but `acli` doesn't return that list, so those pages don't come by themselves. To send one:
+
+1. Open the ticket in your browser, and find the page under "Confluence content".
+2. Copy the page's address. The short one from its Share button, ending `/x/AbCd`, works too, and so does the page's number.
+3. Add it with `--page`, as many times as you like:
+
+```bash
+relay ticket ABC-123 --page https://yourcompany.atlassian.net/wiki/spaces/ENG/pages/123456/Design
+```
+
+### Its merge requests
+
+Jira shows a ticket's merge requests in its development panel, which `acli` doesn't return. So the relay finds them the way GitLab ties them to a ticket:
+
+- **By the key.** It asks GitLab, through `glab`, for merge requests with the ticket's key in a title or a description. It asks each GitLab the relay has a clone from, or the one `glab` is set up for.
+- **By an address in the ticket.** A merge request's address in the description or a comment is followed. GitLab's Jira integration writes one as a comment, so a merge request that names the ticket only in its branch is found this way.
+- **Up to ten come,** each with its diff. A diff over 2 MB stays behind, and the note says so.
+- **A Confluence page whose address is in one of their descriptions comes too.**
+- **For a merge request's discussions and its code,** run [`relay mr`](#review-a-merge-request) with the address the note gives. Copilot Cowork asks for it when it needs one.
+- **To leave them out,** add `--no-mrs`. With no `glab`, the ticket goes without them and says so.
+
+If one you expected isn't there, its title and description most likely don't hold the key. Run `relay mr` with its address.
+
+### Good to know
+
+- **It also prints a prompt for Slackbot,** built from the ticket's key, title and linked tickets. If your team talks in Slack, paste it there and bring the answer to Copilot Cowork. The relay never talks to Slack itself. It asks Slackbot to answer under the headings THREADS, DECISIONS, OPEN QUESTIONS, PEOPLE and NOT FOUND. Copilot Cowork writes its own, more pointed one for you to paste.
+- **It looks for secrets first,** as a scan does, and asks before sending. Tickets, pages and diffs can hold credentials.
+- A ticket can also hold customer names and incident details. Check what your company allows in OneDrive and through its tenant.
+- **One ticket at a time.** For a linked ticket, run it again with that key.
 
 ## Review a branch before the merge request
 
@@ -264,30 +421,97 @@ Run it in the repository, on the branch you're about to push, or name the reposi
 
 `--plan FILE` names a plan to send, and `--no-plan` sends none. `--checks`, `--no-checks` and `--test` work as they do for `relay mr`.
 
-**What you'll see.** A line such as `Packed branch ABC-123-retry of thing against main: 3 commits, 5 changed files, 18200 bytes`. Then lines for the wiki, the plan, the checks and your earlier review, each only if there is one, and `Sent to OneDrive: Documents/Cowork/relay/branches/<name>.txt and <name>.tar.gz`. If the branch has nothing its target doesn't, it stops and says there is nothing to review yet. If you're not on a branch, or it can't tell what to merge into, it says so and how to fix it, such as `--against NAME`.
+**What you'll see.** A line such as `PACKED  branch ABC-123-retry of thing against main: 3 commits, 5 changed files · 18200 bytes`. Then lines for the wiki, the plan, the checks and your earlier review, each only if there is one, and `SENT  OneDrive: Documents/Cowork/relay/branches/<name>.txt and <name>.tar.gz`. If the branch has nothing its target doesn't, it stops and says there is nothing to review yet. If you're not on a branch, or it can't tell what to merge into, it says so and how to fix it, such as `--against NAME`.
 
-**What to do next.** Reply `done` in the Copilot Cowork session that asked for it, or paste the prompt into a new one, and read its verdict. Copilot Cowork publishes the review and gives you the `relay review` command to save it, as [Review a merge request](#review-a-merge-request) describes. It packs what the branch is now, so run `relay branch` again after you change it.
+**What to do next.** Reply `done` in the Copilot Cowork session that asked for it, or paste the prompt into a new one, and read its verdict. Copilot Cowork publishes the review and gives you the `relay review` command to save it, as [Save a review or a plan](#save-a-review-or-a-plan) describes. It packs what the branch is now, so run `relay branch` again after you change it.
 
 ## Review a merge request
 
-If you keep a review skill, Copilot Cowork can follow it, using what this command sends in place of `glab` and your clones. Your skill only needs to add the rules Copilot Cowork can't otherwise see, such as ones in your agent's memory. Run it in any terminal:
+Use this to have Copilot Cowork review a GitLab merge request, yours or a teammate's. It needs `glab`, signed in with `glab auth login`, and `python3`. `relay start` says whether you have them. It's built for GitLab and Go.
+
+**The steps.**
+
+1. **Run `relay mr` with the merge request's address,** in any terminal:
+
+   ```bash
+   relay mr https://gitlab.com/team/thing/-/merge_requests/42
+   ```
+
+2. **Answer its question about the checks.** `y` runs the repository's build, lint and tests on a temporary copy and sends the results, which gives the review facts to stand on. `n` sends the merge request without them.
+3. **Back in Copilot Cowork, reply `done`.** If you started on your own, paste the prompt from your clipboard into a new session. Copilot Cowork reads what was sent and writes the review.
+4. **Save the review.** Copilot Cowork publishes it and gives you a `relay review` command. [Save a review or a plan](#save-a-review-or-a-plan) has that step.
+
+**What you'll see.** A timeline: the question about the checks, then `CHECKS` with a line for each, `PACKED` and `SENT`, and then what you do. While a check runs, one line says so, with a spinner and a clock, and its result takes that line's place. It ends as [mr, ticket and branch end](#how-mr-ticket-and-branch-end) says. The colours follow `relay setup --palette` and `--theme`. `LLM_PALETTE` and `LLM_THEME`, which llm-wiki reads too, win over both for one shell.
+
+### What it sends
+
+- The merge request's discussions and diff, and its source and target branches.
+- Your own Go libraries, at the versions `go.mod` pins.
+- Your earlier review of it, if `relay review` saved one.
+- The repository's wiki, if there is one. Copilot Cowork checks the change against the wiki's pages, counts a change that goes against one as a finding, and says in the review's coverage which pages it checked. `relay branch` reviews do the same.
+- The results of the checks, if you said yes.
+
+It only fetches in your clone, and changes nothing there. It reviews what's pushed, and warns if your local branch has commits the merge request doesn't.
+
+### Finding your clone
+
+The relay finds your clone in the folder you're in, or under the folders `relay setup --clones` names. If it's somewhere else, name it once with `--repo` and the relay remembers it:
+
+```bash
+relay mr <url> --repo ~/work/thing
+```
+
+### The checks
+
+It asks whether to run the repository's checks first, and sends the results.
+
+- **Go:** `go build`, `go vet`, `go test` and `go mod tidy -diff`, where there's a `go.mod`.
+- **Lint:** the repository's pre-commit hooks, on the files the merge request changes, where it has a `.pre-commit-config.yaml` and you have `pre-commit`.
+- **Tests, in a repository that isn't Go:** a `runtests.sh` or a `make test` target.
+- **Anything else:** name the test command once with `--test 'COMMAND'`, and the relay remembers it for that repository. `--test none` forgets it.
+
+They run on a temporary copy of the branch with git hooks off, so your clone and uncommitted work stay out of it, but the branch's code does run on your Mac. Each check stops after 10 minutes.
+
+`--checks` and `--no-checks` answer the question for you. `--checks` is the one place the relay runs code without asking, so it's yours to add. Copilot Cowork is told never to give you a command with it, so don't run one that has it.
+
+### Sending more with it
 
 ```bash
 relay mr <url> --also ~/dev/some-service --also ~/dev/deployments/my-service
 ```
 
-- Copilot Cowork also looks in your Teams chats, email and SharePoint for the discussion behind a change, and says what it found. That's Copilot Cowork's own reach: the relay sends none of it.
-- It sends the merge request's discussions and diff, its source and target branches, your own Go libraries at the versions `go.mod` pins, your earlier review, and the wiki if there is one. Copilot Cowork checks the change against the wiki's pages, counts a change that goes against one as a finding, and says in the review's coverage which pages it checked. `relay branch` reviews do the same. It only fetches in your clone. It ends as [mr, ticket and branch end](#how-mr-ticket-and-branch-end) says.
 - `--also` sends another repository at origin's default branch, or only one folder of it, and `PATH@BRANCH` names a branch. Use it as many times as you like.
 - `--go-prefix PREFIX` says which Go modules count as yours, so their versions are sent. Without it, they are the modules that share your own module's host, or on github.com, gitlab.com and bitbucket.org, its owner. Use it as many times as you like.
-- The relay finds your clone in the folder you're in, or under the folders `relay setup --clones` names. If it's somewhere else, name it once with `--repo` and the relay remembers it.
-- It asks whether to run the repository's checks first, and sends the results. That is `go build`, `go vet`, `go test` and `go mod tidy -diff` where there's a `go.mod`. It is the repository's pre-commit hooks, on the files the merge request changes, where it has a `.pre-commit-config.yaml` and you have `pre-commit`. And it is the tests, by a `runtests.sh` or a `make test` target, in a repository that isn't Go. For a repository with none of those, name the test command once with `--test 'COMMAND'`, and the relay remembers it for that repository. `--test none` forgets it. They run on a temporary copy of the branch with git hooks off, so your clone and uncommitted work stay out of it, but the branch's code does run on your Mac. Each check stops after 10 minutes. `--checks` and `--no-checks` answer for you. `--checks` is the one place the relay runs code without asking, so it's yours to add. Copilot Cowork is told never to give you a command with it, so don't run one that has it.
-- It reviews what's pushed, and warns if your local branch has commits the merge request doesn't.
-- What it prints is a timeline, the look llm-wiki shares: the question about the checks, then `CHECKS` with a line for each, `PACKED` and `SENT`, each a stage on a rail, and then what you do. While a check runs, one line says so, with a spinner and a clock, and its result takes that line's place. `relay mr` is the first command with it; the others follow. The colours follow `relay setup --palette` and `--theme`. `LLM_PALETTE` and `LLM_THEME`, which llm-wiki reads too, win over both for one shell.
-- Copilot Cowork publishes the review, and gives you `relay review`. The same command saves a plan Copilot Cowork wrote, when the deliverable has it under `plans/`, to `~/plans/<ticket>/`. `relay setup --plans FOLDER` moves that. It shows you the file and its Coverage section, which says what Copilot Cowork read and skipped, and saves it where you keep your reviews when you press `y`. Your earlier copy is kept beside it as `.previous`. Run that one in Apple's Terminal.
-- For a fix you've proven, `relay apply` leaves its patches in your working tree when you press `y`, and never commits.
+- Several addresses in one command send several merge requests.
 
-It's built for GitLab and Go. Copilot Cowork still can't see production data, and it reads other services only if it asks or you add `--also`.
+### Limits and extras
+
+- **Your own review skill.** If you keep a review skill, Copilot Cowork can follow it, using what this command sends in place of `glab` and your clones. Your skill only needs to add the rules Copilot Cowork can't otherwise see, such as ones in your agent's memory. [Your own skills in Copilot Cowork](#your-own-skills-in-copilot-cowork) has how to give it one.
+- **Copilot Cowork also looks in your Teams chats, email and SharePoint** for the discussion behind a change, and says what it found. That's Copilot Cowork's own reach: the relay sends none of it.
+- **A finding can be proven.** For one that depends on running the code, Copilot Cowork can publish a run, as in [a round](#a-round). For a fix you've proven, [`relay apply`](#put-a-proven-fix-in-your-working-tree) leaves its patches in your working tree when you press `y`, and never commits.
+- **What it can't see.** Copilot Cowork still can't see production data, and it reads other services only if it asks or you add `--also`.
+- **A merge request's ticket.** [`relay ticket`](#start-from-a-ticket) sends the ticket, and lists the merge requests that name it.
+
+## Save a review or a plan
+
+Copilot Cowork can't write to your Mac. When it has written a review or a plan, it publishes it to OneDrive as a deliverable and gives you the command that brings it home:
+
+```bash
+relay review <task-folder>/<deliverable> --expect 1
+```
+
+Run it in Apple's Terminal.
+
+**What you'll see.** It waits for OneDrive, then shows you the file and its Coverage section, which says what Copilot Cowork read and what it skipped. Then it asks `Save it?`, with the keys `[y]es  [v]iew the files  [n]o`. Press `v` to read all of it first.
+
+**Where it goes.**
+
+- **A review** is saved where you keep your reviews, `~/mr-reviews` unless `relay setup --reviews FOLDER` says otherwise, in a folder named after its ticket.
+- **A plan,** which a deliverable holds under `plans/`, is saved to `~/plans/<ticket>/`. `relay setup --plans FOLDER` moves that. [`relay branch`](#review-a-branch-before-the-merge-request) sends the newest plan for a branch's ticket with its review.
+- **Your earlier copy is kept** beside the new one, as `.previous`.
+- **The guided test's report and a debrief** come back the same way, to `field-test` and `debrief` under your reviews folder.
+
+**What to do next.** Read the review where it was saved. It warns if Copilot Cowork used an older copy of your review skill. Nothing is posted to GitLab: what you say on the merge request is yours to write.
 
 ## How mr, ticket and branch end
 
@@ -304,6 +528,35 @@ For the times you start one on your own, the prompt for a new session is on your
 - **Enter** finishes.
 
 When an assistant runs it, or there's no clipboard, it prints both prompts and ends with the same `Next:` line.
+
+## Let Copilot Cowork ask for each step
+
+A long piece of work is many rounds, and each one means carrying a command from Copilot Cowork to your terminal. `relay watch` stays open instead, and does what Copilot Cowork asks for as it asks. You still press a key before anything runs or lands. It is new: it has had one real session, on 2026-11-18.
+
+**The steps.**
+
+1. **Start it,** in Apple's Terminal, with each repository Copilot Cowork may scan and change:
+
+   ```bash
+   relay watch ~/code/thing
+   ```
+
+2. **It scans each repository,** as `relay scan` does, with the same question about secrets.
+3. **Paste the prompt into Copilot Cowork.** It is on your clipboard, and tells Copilot Cowork where the watch's note is.
+4. **Leave the terminal open, and work in Copilot Cowork.** When it wants something done, the terminal does it:
+   - **A scan** happens with no key, within the repositories you named.
+   - **A run, an apply or a review** rings the bell, posts a notification, and asks you at the terminal, as [`relay run`](#a-round) does.
+5. **End it** with Ctrl-C. It also ends when Copilot Cowork asks it to stop, after two hours with no request, or when 20 or more requests are waiting. Copilot Cowork then goes back to handing you commands.
+
+**What you'll see.** `WATCH`, with the session's name and the repositories, a `SCANNED` and `SENT` for each, then `NOTE` and `Leave this open. It asks you before anything runs or lands, and Ctrl-C ends it.` After that, a `REQUEST` line for each thing Copilot Cowork asks for, such as `Request 3: run <deliverable> and apply it to thing`.
+
+**One key for a run and its apply.** A run can be offered as `Run it, and apply it if it passes?`, with the keys `[y]es to both  [r]un only  [v]iew the files  [n]o`. `y` runs it and, if it passes, applies the same files and scans the repository again. `r` only runs it. Nothing is ever committed.
+
+**Good to know.**
+
+- **Each repository needs its own folder name,** since Copilot Cowork asks for one by name.
+- **A watch serves one conversation at a time.** Two conversations working at once need a watch each, which you start in another terminal. A new conversation can take over a watch where the last one stopped. The terminal says so in a line when a request comes from a different conversation than the one before.
+- **A request is data.** One that isn't a scan, a run, an apply, a review or a stop, or that names a repository the watch wasn't started with, is refused, and Copilot Cowork is told why.
 
 ## Have Copilot Cowork walk you through a test
 
@@ -477,6 +730,16 @@ Each entry is what you see, then what to do. `relay start` is a good first step 
 - `relay start` says what each thing needs, and how to get it. For example `glab` and `python3` for merge requests, `acli` and `python3` for tickets, `go` for Go checks, and `pre-commit` for linting a review.
 - Install the tool, sign in where it says so, and run the command again.
 
+**`relay ticket` says `acli couldn't read` a ticket.** Check the key, and that you can open the ticket in your browser. Then check that `acli` is signed in, with `acli auth status`, and sign in again with `acli auth login` if it isn't.
+
+**A ticket came without a merge request you expected.** The relay finds a ticket's merge requests by the key in a title or a description, or by an address written in the ticket.
+
+- If the line says `merge requests 0`, look at the note in OneDrive, which says what was searched. A line that says `glab couldn't search` means `glab` isn't signed in to that GitLab: run `glab auth status`.
+- If it says they weren't looked for, install `glab`, as `relay start` says how.
+- For one that names the ticket only in its branch, run `relay mr` with its address.
+
+**A ticket came without a Confluence page you expected.** Pages listed under "Confluence content" don't come by themselves. Copy the page's address from there, and run the command again with `--page ADDRESS`.
+
 **The secrets check stops a scan.** The relay lists the files where it found something shaped like a secret, without printing it, and asks before it sends. Without a terminal, it refuses.
 
 - Read the list. If it's a real secret, don't send it: take it out of the code first, or keep that repository out of OneDrive and describe it to Copilot Cowork in words. A repository that ever held credentials is one to think about whatever the check says.
@@ -613,7 +876,7 @@ relay [--dir ONEDRIVE_FOLDER] review TASK-FOLDER/DELIVERABLE [--expect VERSION]
 - `TASK-FOLDER/DELIVERABLE`: the deliverable that holds the review. Required.
 - `--expect VERSION`: the version the deliverable's manifest must have.
 
-Reviews go under `~/mr-reviews` and plans under `~/plans`, unless [Settings](#settings) says otherwise. A copy you already have is kept as `<name>.previous`.
+Reviews go under `~/mr-reviews` and plans under `~/plans`, unless [Settings](#settings) says otherwise. A copy you already have is kept as `<name>.previous`. [Save a review or a plan](#save-a-review-or-a-plan) has the rest.
 
 ### `apply`
 
@@ -628,15 +891,11 @@ relay [--dir ONEDRIVE_FOLDER] apply TASK-FOLDER/DELIVERABLE --repo PATH [--expec
 - `--repo PATH`: the repository to change. Required.
 - `--expect VERSION`: the version the deliverable's manifest must have.
 
-Use it once a run has passed. If the deliverable has several attempts, only the one that passed is applied. If any patch doesn't apply, it undoes the others and leaves the repository as it was.
-
-**What you'll see.** The deliverable, its version, the repository and its branch, the attempt that passed if there were attempts, and the list of patches. It warns if no run of that version has passed on this Mac. Then it asks `Apply it, uncommitted?`, and you answer `y` or `n` at the terminal. After a yes it says `Applied, and nothing is committed`, prints the `git diff` command to look it over, and shows `git status --short`.
-
-**What to do next.** Read the diff, run your own tests, and commit it yourself.
+Use it once a run has passed. If the deliverable has several attempts, only the one that passed is applied. If any patch doesn't apply, it undoes the others and leaves the repository as it was. [Put a proven fix in your working tree](#put-a-proven-fix-in-your-working-tree) has the rest.
 
 ### `watch`
 
-Stays open, and does what Copilot Cowork asks for in numbered request files in OneDrive, so you don't carry a command to the terminal for each step. It is new, and has only run against a fake OneDrive folder.
+Stays open, and does what Copilot Cowork asks for in numbered request files in OneDrive, so you don't carry a command to the terminal for each step. [Let Copilot Cowork ask for each step](#let-copilot-cowork-ask-for-each-step) has how to use it.
 
 ```bash
 relay [--dir ONEDRIVE_FOLDER] watch REPOSITORY [REPOSITORY]...
@@ -696,12 +955,13 @@ relay [--dir ONEDRIVE_FOLDER] branch [REPOSITORY] [--against NAME] [--plan FILE 
 Fetches a Jira ticket with `acli`, and puts it in OneDrive for Copilot Cowork to start from.
 
 ```bash
-relay [--dir ONEDRIVE_FOLDER] ticket KEY [--page NUMBER_OR_ADDRESS]... [--ask]
+relay [--dir ONEDRIVE_FOLDER] ticket KEY [--page NUMBER_OR_ADDRESS]... [--no-mrs] [--ask]
 ```
 
 - `--dir ONEDRIVE_FOLDER`: the OneDrive folder to use.
 - `KEY`: the ticket's key, such as `ABC-123`. One ticket at a time.
 - `--page NUMBER_OR_ADDRESS`: add a Confluence page, by the number in its address, the address itself, or the short address the Share button gives. Use it as many times as you like.
+- `--no-mrs`: leave out the merge requests that name the ticket. Without it they come too, when `glab` is installed.
 - `--ask`: ask the secrets question again, even if you said yes before.
 
 [Start from a ticket](#start-from-a-ticket) has the rest.
@@ -771,4 +1031,7 @@ relay --version
 - Four test sessions with Copilot Cowork, on a throwaway repository, led to this. On 2026-11-04, whole rounds ran from Apple's Terminal with nothing attached and no Always Keep: a fresh publish, a real failure, its fix, and pressing `n`. Scans worked at up to 50 MB.
 - A merge request review ran once on a real merge request, on 2026-11-04, before the checks and the Coverage section were added. In that review, a run on the Mac proved a build failure that Copilot Cowork had only rated Low from reading the code.
 - The wake-up behind `relay ask` was tested on 2026-11-09 with a test trigger: a webhook from the Mac started a run in a new conversation, and an answer file was on the Mac 46 to 58 seconds later, five times out of five. Five runs of `relay field-test --asks` on 2026-11-10 and 11 then had real answers from the relay-answer skill, each rightly laid out, in 48 to 111 seconds. Twice an answer stayed in OneDrive until its syncing was paused and resumed. `relay ask --setup`, and the offer to restart OneDrive, have only run in smoke tests.
-- All of that ran as `wiki relay`, inside llm-wiki. The standalone `relay` command has only run in its smoke tests, against a fake OneDrive folder.
+- The first two of those ran as `wiki relay`, inside llm-wiki, before the relay was a command of its own.
+- Since then, Copilot Cowork has led the guided test on a real Mac, on 2026-11-06, and `relay start` ran for real once that day. The secrets check stopped one real scan, of a folder that held credentials.
+- `relay watch` had one real session, on 2026-11-18. It took 13 requests and worked end to end.
+- Much has still only run in the smoke tests, against stand-ins for OneDrive, `glab` and `acli`. That includes the practice round, `relay branch`, `relay ticket` with its merge requests, and the checks beyond Go. [ROADMAP.md](../ROADMAP.md#untested) keeps the list of what is untested, and is the place to look before you rely on something.
